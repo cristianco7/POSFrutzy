@@ -6,52 +6,54 @@
 
 @layer base {
   :root {
-    /* Ice cream shop — warm coral + cream palette */
-    --background: 35 50% 97%;
-    --foreground: 15 30% 15%;
+    /* Palette taken from the printed Frutzy menu: navy, magenta, orange and aqua */
+    --background: 190 35% 96%;
+    --foreground: 243 50% 20%;
 
     --card: 0 0% 100%;
-    --card-foreground: 15 30% 15%;
+    --card-foreground: 243 50% 20%;
 
     --popover: 0 0% 100%;
-    --popover-foreground: 15 30% 15%;
+    --popover-foreground: 243 50% 20%;
 
-    /* Coral-pink primary */
-    --primary: 350 72% 56%;
+    /* Magenta */
+    --primary: 328 85% 42%;
     --primary-foreground: 0 0% 100%;
 
-    /* Soft rose secondary */
-    --secondary: 350 40% 94%;
-    --secondary-foreground: 350 72% 45%;
+    /* Aqua */
+    --secondary: 188 40% 90%;
+    --secondary-foreground: 243 50% 24%;
 
-    /* Warm honey accent */
-    --accent: 42 100% 64%;
-    --accent-foreground: 15 30% 15%;
+    /* Orange */
+    --accent: 22 92% 58%;
+    --accent-foreground: 243 60% 14%;
 
-    --muted: 30 20% 93%;
-    --muted-foreground: 15 15% 50%;
+    --muted: 200 22% 92%;
+    --muted-foreground: 240 14% 40%;
 
-    --destructive: 0 84% 60%;
+    --destructive: 2 74% 45%;
     --destructive-foreground: 0 0% 100%;
 
-    --border: 30 20% 88%;
-    --input: 30 20% 88%;
-    --ring: 350 72% 56%;
+    --border: 200 20% 85%;
+    --input: 200 20% 78%;
+    --ring: 328 85% 42%;
 
     --radius: 1rem;
 
     /* Custom tokens */
-    --success: 145 60% 45%;
+    --success: 158 75% 27%;
     --success-foreground: 0 0% 100%;
-    --warning: 38 95% 55%;
-    --warning-foreground: 15 30% 15%;
-    --kitchen: 220 60% 55%;
+    --warning: 32 95% 60%;
+    --warning-foreground: 243 60% 14%;
+    --kitchen: 243 50% 32%;
     --kitchen-foreground: 0 0% 100%;
 
-    --gradient-hero: linear-gradient(135deg, hsl(350 72% 56%), hsl(15 90% 62%));
-    --gradient-accent: linear-gradient(135deg, hsl(42 100% 64%), hsl(38 95% 55%));
-    --shadow-card: 0 4px 20px -4px hsl(350 72% 56% / 0.15);
-    --shadow-fab: 0 8px 24px -4px hsl(350 72% 56% / 0.4);
+    --shadow-card: 0 1px 2px hsl(243 50% 20% / 0.06);
+    --shadow-fab: 0 6px 16px -4px hsl(243 50% 20% / 0.35);
+
+    /* Navigation bar */
+    --nav: 243 50% 20%;
+    --nav-foreground: 200 30% 86%;
 
     --sidebar-background: 0 0% 100%;
     --sidebar-foreground: 15 30% 15%;
@@ -88,19 +90,13 @@
 
 @layer components {
   .tab-active {
-    @apply text-primary;
+    @apply bg-white/15 text-white;
   }
   .tab-inactive {
-    @apply text-muted-foreground;
-  }
-  .category-chip {
-    @apply flex flex-col items-center justify-center gap-1 rounded-2xl px-3 py-4 text-center text-sm font-700 transition-all duration-200 active:scale-95;
-  }
-  .product-card {
-    @apply rounded-2xl bg-card p-4 shadow-card border border-border active:scale-95 transition-all duration-150 cursor-pointer;
+    @apply text-nav-foreground;
   }
   .order-badge-pending {
-    @apply bg-warning/20 text-warning-foreground border border-warning/30 rounded-full px-2 py-0.5 text-xs font-700;
+    @apply bg-warning/20 text-warning-foreground border border-warning/60 rounded-full px-2 py-0.5 text-xs font-700;
   }
   .order-badge-preparing {
     @apply bg-kitchen/20 text-kitchen border border-kitchen/30 rounded-full px-2 py-0.5 text-xs font-700;

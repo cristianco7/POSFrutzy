@@ -1,8 +1,9 @@
 import React, { createContext, useContext, useState, useCallback, useEffect, useMemo } from "react";
 
-import type { CartItem, Order, OrderStatus, Product, Category, Flavor, Extra } from "@/types/pos";
+import type { CartItem, Order, OrderStatus, Product, Category, Flavor, Extra, CatalogRow } from "@/types/pos";
 import { CATEGORIES, PRODUCTS, FLAVORS, EXTRAS } from "@/data/products";
-import { supabase } from "@/lib/supabase";
+import { adminClient, supabase } from "@/lib/supabase";
+import { applyCatalog } from "@/lib/catalog";
 
 interface POSContextType {
   // Catalog (editable in admin)
@@ -11,9 +12,9 @@ interface POSContextType {
   flavors: Flavor[];
   extras: Extra[];
   setCategories: (c: Category[]) => void;
-  setProducts: (p: Product[]) => void;
+  /** Saves a product or extra for every device. Resolves to false if it was not saved. */
+  saveCatalogItem: (kind: CatalogRow["kind"], item: Product | Extra, deleted?: boolean) => Promise<boolean>;
   setFlavors: (f: Flavor[]) => void;
-  setExtras: (e: Extra[]) => void;
 
   // Cart
   cart: CartItem[];
@@ -28,7 +29,7 @@ interface POSContextType {
   orders: Order[];
   placeOrder: (location: string, note?: string) => Promise<Order | null>;
   toggleFlavorAvailability: (id: string, available: boolean) => Promise<void>;
-  updateOrderStatus: (orderId: string, status: OrderStatus) => Promise<void>;
+  updateOrderStatus: (orderId: string, status: OrderStatus) => Promise<boolean>;
   closeRegister: () => Promise<void>;
   orderCounter: number;
 
@@ -41,13 +42,64 @@ const POSContext = createContext<POSContextType | undefined>(undefined);
 
 export function POSProvider({ children }: { children: React.ReactNode }) {
   const [categories, setCategories] = useState<Category[]>(CATEGORIES);
-  const [products, setProducts] = useState<Product[]>(PRODUCTS);
+  const [catalogRows, setCatalogRows] = useState<CatalogRow[]>([]);
+  const products = useMemo(() => applyCatalog(PRODUCTS, catalogRows, "product"), [catalogRows]);
+  const extras = useMemo(() => applyCatalog(EXTRAS, catalogRows, "extra"), [catalogRows]);
   const [flavors, setFlavors] = useState<Flavor[]>(FLAVORS);
-  const [extras, setExtras] = useState<Extra[]>(EXTRAS);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
   const [orderCounter, setOrderCounter] = useState<number>(1);
   const [loading, setLoading] = useState(true);
+
+  const fetchCatalog = useCallback(async () => {
+    const { data, error } = await supabase.from('catalog').select('*').order('id');
+    if (error || !data) {
+      console.error("Error fetching catalog:", error);
+      return;
+    }
+    setCatalogRows(data as CatalogRow[]);
+  }, []);
+
+  const fetchOrders = useCallback(async () => {
+    const { data, error } = await supabase
+      .from('orders')
+      .select('*')
+      .order('created_at', { ascending: false });
+
+    if (error || !data) {
+      console.error("Error fetching orders:", error);
+      return;
+    }
+
+    setOrders(data.map(o => ({
+      ...o,
+      orderNumber: o.order_number,
+      customerNote: o.customer_note,
+      location: o.location || "Para llevar",
+      createdAt: new Date(o.created_at),
+      updatedAt: new Date(o.updated_at),
+      items: typeof o.items === 'string' ? JSON.parse(o.items) : o.items
+    })));
+
+    const maxCounter = Math.max(0, ...data.map(o => o.order_number || 0));
+    setOrderCounter(c => Math.max(c, maxCounter + 1));
+  }, []);
+
+  // Real-time events are lost while a tablet sleeps or is offline, so reload on return
+  useEffect(() => {
+    const refresh = () => {
+      if (document.visibilityState === "visible") {
+        void fetchOrders();
+        void fetchCatalog();
+      }
+    };
+    document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("online", refresh);
+    return () => {
+      document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("online", refresh);
+    };
+  }, [fetchOrders, fetchCatalog]);
 
   // Initial Fetch and Real-time Subscription
   useEffect(() => {
@@ -66,33 +118,7 @@ export function POSProvider({ children }: { children: React.ReactNode }) {
         console.error("Error fetching flavors:", flavorsError);
       }
 
-      // Fetch Orders
-      const { data: ordersData, error: ordersError } = await supabase
-        .from('orders')
-        .select('*')
-        .order('created_at', { ascending: false });
-
-      if (!ordersError && ordersData) {
-        setOrders(ordersData.map(o => ({
-          ...o,
-          orderNumber: o.order_number,
-          customerNote: o.customer_note,
-          location: o.location || "Para llevar",
-          createdAt: new Date(o.created_at),
-          updatedAt: new Date(o.updated_at),
-          items: typeof o.items === 'string' ? JSON.parse(o.items) : o.items
-
-
-        })));
-
-        // Calculate next order counter
-        if (ordersData.length > 0) {
-          const maxCounter = Math.max(...ordersData.map(o => o.order_number || 0));
-          setOrderCounter(maxCounter + 1);
-        }
-      }
-
-
+      await Promise.all([fetchOrders(), fetchCatalog()]);
       setLoading(false);
     };
 
@@ -161,12 +187,19 @@ export function POSProvider({ children }: { children: React.ReactNode }) {
       })
       .subscribe();
 
+    // Real-time menu changes made in Admin
+    const catalogSubscription = supabase
+      .channel('catalog_realtime')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'catalog' }, () => void fetchCatalog())
+      .subscribe();
+
     return () => {
+      supabase.removeChannel(catalogSubscription);
       supabase.removeChannel(ordersSubscription);
       supabase.removeChannel(flavorsSubscription);
     };
 
-  }, []);
+  }, [fetchOrders, fetchCatalog]);
 
   // No longer using localStorage for persistence
 
@@ -246,14 +279,35 @@ export function POSProvider({ children }: { children: React.ReactNode }) {
 
       if (error) {
         console.error("Error placing order:", error);
-        // Rollback on error
+        // Rollback on error, giving the products back so nothing has to be retyped
         setOrders(prev => prev.filter(o => o.id !== orderId));
+        setCart(prev => [...cart, ...prev]);
         return null;
       }
 
       return orderData;
     },
     [cart, cartTotal, orderCounter]
+  );
+
+  const saveCatalogItem = useCallback(
+    async (kind: CatalogRow["kind"], item: Product | Extra, deleted = false) => {
+      const row: CatalogRow = { kind, id: item.id, data: item, deleted };
+      const isSame = (r: CatalogRow) => r.kind === kind && r.id === item.id;
+      const previous = catalogRows.find(isSame);
+      const replaceWith = (next?: CatalogRow) =>
+        setCatalogRows((prev) => [...prev.filter((r) => !isSame(r)), ...(next ? [next] : [])]);
+
+      replaceWith(row);
+      const { error } = await adminClient.from('catalog').upsert(row);
+      if (error) {
+        console.error("Error saving catalog item:", error);
+        replaceWith(previous);
+        return false;
+      }
+      return true;
+    },
+    [catalogRows]
   );
 
   const toggleFlavorAvailability = useCallback(async (id: string, available: boolean) => {
@@ -277,6 +331,8 @@ export function POSProvider({ children }: { children: React.ReactNode }) {
 
 
   const updateOrderStatus = useCallback(async (orderId: string, status: OrderStatus) => {
+    const previous = orders.find(o => o.id === orderId);
+
     // Optimistic Update
     setOrders(prev => prev.map(o => o.id === orderId ? { ...o, status, updatedAt: new Date() } : o));
 
@@ -287,9 +343,13 @@ export function POSProvider({ children }: { children: React.ReactNode }) {
 
     if (error) {
       console.error("Error updating order status:", error);
-      // Success is assumed; in a full impl we'd rollback here, but real-time sync will fix it anyway
+      if (previous) {
+        setOrders(prev => prev.map(o => o.id === orderId ? previous : o));
+      }
+      return false;
     }
-  }, []);
+    return true;
+  }, [orders]);
 
   const closeRegister = useCallback(async () => {
     // Get all completed orders that are not archived
@@ -318,9 +378,8 @@ export function POSProvider({ children }: { children: React.ReactNode }) {
         flavors,
         extras,
         setCategories,
-        setProducts,
+        saveCatalogItem,
         setFlavors,
-        setExtras,
         cart,
         addToCart,
         removeFromCart,
@@ -339,7 +398,7 @@ export function POSProvider({ children }: { children: React.ReactNode }) {
     }),
     [
       categories, products, flavors, extras, cart, cartCount, cartTotal, orders, orderCounter, loading,
-      addToCart, removeFromCart, updateCartItemQuantity, clearCart, placeOrder, toggleFlavorAvailability, updateOrderStatus, closeRegister
+      addToCart, removeFromCart, updateCartItemQuantity, clearCart, placeOrder, saveCatalogItem, toggleFlavorAvailability, updateOrderStatus, closeRegister
     ]
   );
 

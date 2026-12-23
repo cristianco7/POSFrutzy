@@ -1,17 +1,30 @@
 import { useState } from "react";
 import { usePOS } from "@/context/POSContext";
-import { formatPrice, CATEGORIES as DEFAULT_CATS } from "@/data/products";
+import { formatPrice, formatMenuPrice, CATEGORIES as DEFAULT_CATS } from "@/data/products";
 import type { Product, Flavor, Extra } from "@/types/pos";
-import { Plus, Pencil, Trash2, Check, X, Settings } from "lucide-react";
+import { Plus, Pencil, Trash2, Check, X, LogOut } from "lucide-react";
 
 type AdminTab = "products" | "flavors" | "extras" | "cash" | "stats";
 
 
-export function AdminPanel() {
-  const { categories, products, flavors, extras, orders, setProducts, setFlavors, setExtras, toggleFlavorAvailability, closeRegister } = usePOS();
+interface AdminPanelProps {
+  onSignOut: () => void;
+}
+
+export function AdminPanel({ onSignOut }: AdminPanelProps) {
+  const { categories, products, flavors, extras, orders, saveCatalogItem, setFlavors, toggleFlavorAvailability, closeRegister } = usePOS();
 
 
   const [tab, setTab] = useState<AdminTab>("products");
+  const [saveFailed, setSaveFailed] = useState(false);
+
+  const save = async (...args: Parameters<typeof saveCatalogItem>) => {
+    setSaveFailed(!(await saveCatalogItem(...args)));
+  };
+
+  const remove = (kind: "product" | "extra", item: Product | Extra) => {
+    if (window.confirm(`¿Eliminar "${item.name}" del menú?`)) void save(kind, item, true);
+  };
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [editingFlavor, setEditingFlavor] = useState<Flavor | null>(null);
   const [editingExtra, setEditingExtra] = useState<Extra | null>(null);
@@ -102,29 +115,25 @@ export function AdminPanel() {
   const handleAddProduct = () => {
 
 
-    if (!pName.trim() || !pPrice) return;
+    if (!pName.trim()) return;
     const newProduct: Product = {
       id: `custom-${Date.now()}`,
       categoryId: pCategory,
       name: pName.trim(),
-      price: parseInt(pPrice),
+      price: parseInt(pPrice) || 0,
       hasFlavors: pHasFlavors,
       maxFlavors: parseInt(pMaxFlavors),
       available: true,
     };
-    setProducts([...products, newProduct]);
+    void save("product", newProduct);
     resetProductForm();
     setShowAddProduct(false);
   };
 
   const handleSaveProduct = () => {
     if (!editingProduct || !editingProduct.name.trim()) return;
-    setProducts(products.map((p) => (p.id === editingProduct.id ? editingProduct : p)));
+    void save("product", editingProduct);
     setEditingProduct(null);
-  };
-
-  const handleDeleteProduct = (id: string) => {
-    setProducts(products.filter((p) => p.id !== id));
   };
 
   const handleAddFlavor = () => {
@@ -136,29 +145,33 @@ export function AdminPanel() {
 
   const handleAddExtra = () => {
     if (!eName.trim() || !ePrice) return;
-    setExtras([...extras, { id: `extra-${Date.now()}`, name: eName.trim(), price: parseInt(ePrice) }]);
+    void save("extra", { id: `extra-${Date.now()}`, name: eName.trim(), price: parseInt(ePrice) });
     setEName(""); setEPrice(""); setShowAddExtra(false);
   };
 
   const handleDeleteFlavor = (id: string) => setFlavors(flavors.filter((f) => f.id !== id));
-  const handleDeleteExtra = (id: string) => setExtras(extras.filter((e) => e.id !== id));
 
   return (
     <div className="flex flex-col h-full">
       <div className="px-4 pt-4 pb-2">
-        <h1 className="text-2xl font-900 text-foreground flex items-center gap-2">
-          <Settings className="w-6 h-6 text-primary" />
-          Admin
-        </h1>
+        <div className="flex items-center justify-between">
+          <h1 className="text-2xl font-900 text-foreground">Administración</h1>
+          <button
+            onClick={onSignOut}
+            className="rounded-xl bg-secondary text-secondary-foreground px-4 py-2 text-sm font-800 flex items-center gap-2 active:scale-95"
+          >
+            <LogOut className="w-4 h-4" /> Salir
+          </button>
+        </div>
       </div>
 
       {/* Tabs */}
-      <div className="flex gap-1 px-4 pb-3 flex-wrap">
+      <div className="flex gap-2 px-4 pb-3 overflow-x-auto flex-shrink-0">
         {(["products", "flavors", "extras", "cash", "stats"] as AdminTab[]).map((t) => (
           <button
             key={t}
             onClick={() => setTab(t)}
-            className={`flex-1 rounded-xl py-2 px-1 min-w-[30%] text-xs font-700 transition-all active:scale-95 ${
+            className={`flex-shrink-0 rounded-full px-4 py-2 text-sm font-800 transition-colors active:scale-95 ${
               tab === t ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"
             }`}
           >
@@ -169,18 +182,24 @@ export function AdminPanel() {
 
 
       <div className="flex-1 overflow-y-auto px-4 pb-4">
+        {saveFailed && (
+          <p role="alert" className="mb-3 rounded-xl bg-destructive text-destructive-foreground px-4 py-2 text-sm font-800">
+            El cambio no se guardó. Revisa la conexión o sal y vuelve a entrar.
+          </p>
+        )}
+
         {/* PRODUCTS TAB */}
         {tab === "products" && (
-          <div className="space-y-3">
+          <div className="lg:columns-2 gap-3 [&>*]:mb-3 [&>*]:break-inside-avoid">
             {/* Group by category */}
             {categories.map((cat) => {
               const catProducts = products.filter((p) => p.categoryId === cat.id);
               if (catProducts.length === 0) return null;
               return (
                 <div key={cat.id} className="bg-card rounded-2xl border border-border overflow-hidden shadow-card">
-                  <div className="px-3 py-2 flex items-center gap-2 border-b border-border" style={{ background: cat.color + "15" }}>
+                  <div className="px-3 py-2 flex items-center gap-2 border-b border-border bg-secondary">
                     <span>{cat.emoji}</span>
-                    <span className="text-xs font-800 text-foreground">{cat.name}</span>
+                    <span className="text-sm font-900 text-foreground">{cat.name}</span>
                   </div>
                   {catProducts.map((product) => (
                     <div key={product.id} className="px-3 py-2.5 border-b border-border last:border-0">
@@ -195,10 +214,13 @@ export function AdminPanel() {
                             <input
                               type="number"
                               className="flex-1 rounded-xl border border-border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
-                              value={editingProduct.price}
+                              aria-label="Precio"
+                              placeholder="Precio al vender"
+                              min={0}
+                              value={editingProduct.price || ""}
                               onChange={(e) => setEditingProduct({ ...editingProduct, price: parseInt(e.target.value) || 0 })}
                             />
-                            <button onClick={handleSaveProduct} className="rounded-xl bg-success text-success-foreground px-3 py-2 active:scale-95">
+                            <button onClick={handleSaveProduct} aria-label="Guardar cambios" className="rounded-xl bg-success text-success-foreground px-3 py-2 active:scale-95">
                               <Check className="w-4 h-4" />
                             </button>
                             <button onClick={() => setEditingProduct(null)} className="rounded-xl bg-muted text-muted-foreground px-3 py-2 active:scale-95">
@@ -210,20 +232,22 @@ export function AdminPanel() {
                         <div className="flex items-center justify-between">
                           <div>
                             <p className="text-sm font-700 text-foreground">{product.name}</p>
-                            <p className="text-xs text-primary font-700">{formatPrice(product.price)}</p>
+                            <p className="text-sm text-muted-foreground font-700">{formatMenuPrice(product.price)}</p>
                           </div>
                           <div className="flex gap-1">
                             <button
                               onClick={() => setEditingProduct(product)}
-                              className="w-8 h-8 rounded-lg bg-secondary flex items-center justify-center active:scale-95"
+                              aria-label={`Editar ${product.name}`}
+                              className="w-10 h-10 rounded-lg bg-secondary flex items-center justify-center active:scale-95"
                             >
-                              <Pencil className="w-3.5 h-3.5 text-secondary-foreground" />
+                              <Pencil className="w-4 h-4 text-secondary-foreground" />
                             </button>
                             <button
-                              onClick={() => handleDeleteProduct(product.id)}
-                              className="w-8 h-8 rounded-lg bg-destructive/10 flex items-center justify-center active:scale-95"
+                              onClick={() => remove("product", product)}
+                              aria-label={`Eliminar ${product.name}`}
+                              className="w-10 h-10 rounded-lg bg-destructive/10 flex items-center justify-center active:scale-95"
                             >
-                              <Trash2 className="w-3.5 h-3.5 text-destructive" />
+                              <Trash2 className="w-4 h-4 text-destructive" />
                             </button>
                           </div>
                         </div>
@@ -246,7 +270,7 @@ export function AdminPanel() {
                 />
                 <input
                   type="number"
-                  placeholder="Precio (COP)"
+                  placeholder="Precio (COP), vacío = al vender"
                   className="w-full rounded-xl border border-border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
                   value={pPrice}
                   onChange={(e) => setPPrice(e.target.value)}
@@ -296,7 +320,7 @@ export function AdminPanel() {
 
         {/* FLAVORS TAB */}
         {tab === "flavors" && (
-          <div className="space-y-3">
+          <div className="space-y-3 max-w-2xl">
             {flavors.map((flavor) => (
               <div key={flavor.id} className="bg-card rounded-2xl border border-border p-3 shadow-card flex items-center justify-between">
                 {editingFlavor?.id === flavor.id ? (
@@ -338,12 +362,12 @@ export function AdminPanel() {
                           }`}
                         />
                       </button>
-                      <button onClick={() => setEditingFlavor(flavor)} className="w-8 h-8 rounded-lg bg-secondary flex items-center justify-center active:scale-95">
+                      <button onClick={() => setEditingFlavor(flavor)} className="w-10 h-10 rounded-lg bg-secondary flex items-center justify-center active:scale-95">
 
-                        <Pencil className="w-3.5 h-3.5 text-secondary-foreground" />
+                        <Pencil className="w-4 h-4 text-secondary-foreground" />
                       </button>
-                      <button onClick={() => handleDeleteFlavor(flavor.id)} className="w-8 h-8 rounded-lg bg-destructive/10 flex items-center justify-center active:scale-95">
-                        <Trash2 className="w-3.5 h-3.5 text-destructive" />
+                      <button onClick={() => handleDeleteFlavor(flavor.id)} className="w-10 h-10 rounded-lg bg-destructive/10 flex items-center justify-center active:scale-95">
+                        <Trash2 className="w-4 h-4 text-destructive" />
                       </button>
                     </div>
                   </>
@@ -370,25 +394,25 @@ export function AdminPanel() {
 
         {/* EXTRAS TAB */}
         {tab === "extras" && (
-          <div className="space-y-3">
+          <div className="space-y-3 max-w-2xl">
             {extras.map((extra) => (
               <div key={extra.id} className="bg-card rounded-2xl border border-border p-3 shadow-card flex items-center justify-between">
                 {editingExtra?.id === extra.id ? (
                   <div className="flex-1 flex gap-2">
                     <input className="flex-1 rounded-xl border border-border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30" value={editingExtra.name} onChange={(e) => setEditingExtra({ ...editingExtra, name: e.target.value })} />
-                    <input type="number" className="w-24 rounded-xl border border-border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30" value={editingExtra.price} onChange={(e) => setEditingExtra({ ...editingExtra, price: parseInt(e.target.value) || 0 })} />
-                    <button onClick={() => { setExtras(extras.map((e) => e.id === editingExtra.id ? editingExtra : e)); setEditingExtra(null); }} className="rounded-xl bg-success text-success-foreground px-3 py-2 active:scale-95"><Check className="w-4 h-4" /></button>
+                    <input type="number" className="w-24 rounded-xl border border-border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30" aria-label="Precio" value={editingExtra.price} onChange={(e) => setEditingExtra({ ...editingExtra, price: parseInt(e.target.value) || 0 })} />
+                    <button aria-label="Guardar cambios" onClick={() => { void save("extra", editingExtra); setEditingExtra(null); }} className="rounded-xl bg-success text-success-foreground px-3 py-2 active:scale-95"><Check className="w-4 h-4" /></button>
                     <button onClick={() => setEditingExtra(null)} className="rounded-xl bg-muted px-3 py-2 active:scale-95"><X className="w-4 h-4 text-muted-foreground" /></button>
                   </div>
                 ) : (
                   <>
                     <div>
                       <p className="font-700 text-foreground text-sm">{extra.name}</p>
-                      <p className="text-xs text-primary font-700">+{formatPrice(extra.price)}</p>
+                      <p className="text-sm text-muted-foreground font-700">+{formatPrice(extra.price)}</p>
                     </div>
                     <div className="flex gap-1">
-                      <button onClick={() => setEditingExtra(extra)} className="w-8 h-8 rounded-lg bg-secondary flex items-center justify-center active:scale-95"><Pencil className="w-3.5 h-3.5 text-secondary-foreground" /></button>
-                      <button onClick={() => handleDeleteExtra(extra.id)} className="w-8 h-8 rounded-lg bg-destructive/10 flex items-center justify-center active:scale-95"><Trash2 className="w-3.5 h-3.5 text-destructive" /></button>
+                      <button aria-label={`Editar ${extra.name}`} onClick={() => setEditingExtra(extra)} className="w-10 h-10 rounded-lg bg-secondary flex items-center justify-center active:scale-95"><Pencil className="w-4 h-4 text-secondary-foreground" /></button>
+                      <button aria-label={`Eliminar ${extra.name}`} onClick={() => remove("extra", extra)} className="w-10 h-10 rounded-lg bg-destructive/10 flex items-center justify-center active:scale-95"><Trash2 className="w-4 h-4 text-destructive" /></button>
                     </div>
                   </>
                 )}
@@ -415,7 +439,7 @@ export function AdminPanel() {
 
         {/* CASH TAB */}
         {tab === "cash" && (
-          <div className="space-y-6">
+          <div className="space-y-6 max-w-2xl">
             <div className="bg-card border border-border rounded-2xl p-6 text-center shadow-sm">
               <h3 className="text-sm font-800 text-muted-foreground uppercase tracking-wider mb-2">Ventas del Turno</h3>
               <p className="text-4xl font-900 text-primary">{formatPrice(totalDaySales)}</p>
@@ -457,7 +481,7 @@ export function AdminPanel() {
 
         {/* STATS TAB */}
         {tab === "stats" && (
-          <div className="space-y-6">
+          <div className="space-y-6 max-w-2xl">
             <h3 className="text-xl font-900 text-foreground mb-4">Estadísticas (Histórico)</h3>
 
             

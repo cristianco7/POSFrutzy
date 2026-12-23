@@ -18,12 +18,12 @@ export default defineConfig(({ mode }) => ({
     mode === "development" && componentTagger(),
     VitePWA({
       registerType: "autoUpdate",
-      includeAssets: ["favicon.ico", "robots.txt", "icons/*.png"],
+      includeAssets: ["favicon.ico", "robots.txt", "icons/*.png", "menu/*.webp", "logo.webp"],
       manifest: {
         name: "POS FRUTZY",
         short_name: "Frutzy",
         description: "Sistema de Punto de Venta para Frutzy",
-        theme_color: "#ffffff",
+        theme_color: "#1a194d",
         icons: [
           {
             src: "icons/icon-192x192.png",

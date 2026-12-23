@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { usePOS } from "@/context/POSContext";
-import { formatPrice } from "@/data/products";
+import { formatPrice, formatMenuPrice, REMOVABLE_INGREDIENTS } from "@/data/products";
 import type { Product, CartItem } from "@/types/pos";
-import { ChevronLeft, Plus, Minus, ShoppingCart, Check } from "lucide-react";
+import { ChevronLeft, Plus, Minus, Check } from "lucide-react";
+import { ProductPhoto } from "./ProductPhoto";
 
 interface CustomizeModalProps {
   product: Product;
@@ -14,9 +15,12 @@ export function CustomizeModal({ product, onBack, onAddToCart }: CustomizeModalP
   const { flavors, extras } = usePOS();
   const [selectedFlavors, setSelectedFlavors] = useState<string[]>([]);
   const [selectedExtras, setSelectedExtras] = useState<string[]>([]);
+  const [removed, setRemoved] = useState<string[]>([]);
   const [quantity, setQuantity] = useState(1);
+  const [typedPrice, setTypedPrice] = useState("");
   const [notes, setNotes] = useState("");
 
+  const removable = product.ingredients ?? REMOVABLE_INGREDIENTS;
   const maxFlavors = product.maxFlavors ?? 1;
 
   const toggleFlavor = (id: string) => {
@@ -33,22 +37,28 @@ export function CustomizeModal({ product, onBack, onAddToCart }: CustomizeModalP
     );
   };
 
+  const toggleRemoved = (name: string) => {
+    setRemoved((prev) => (prev.includes(name) ? prev.filter((r) => r !== name) : [...prev, name]));
+  };
+
   const extrasTotal = extras
     .filter((e) => selectedExtras.includes(e.id))
     .reduce((sum, e) => sum + e.price, 0);
 
-  const unitPrice = product.price + extrasTotal;
+  const askPrice = product.price <= 0;
+  const basePrice = askPrice ? Math.max(0, parseInt(typedPrice) || 0) : product.price;
+  const unitPrice = basePrice + extrasTotal;
   const totalPrice = unitPrice * quantity;
 
   const handleAdd = () => {
     const item: CartItem = {
       id: `${product.id}-${Date.now()}`,
-      product,
+      product: { ...product, price: basePrice },
       quantity,
       customization: {
         flavors: selectedFlavors,
         extras: selectedExtras,
-        removedIngredients: [],
+        removedIngredients: removed,
         notes,
       },
       unitPrice,
@@ -63,29 +73,46 @@ export function CustomizeModal({ product, onBack, onAddToCart }: CustomizeModalP
       <div className="px-4 pt-4 pb-2 flex items-center gap-3">
         <button
           onClick={onBack}
+          aria-label="Volver al menú"
           className="w-9 h-9 flex items-center justify-center rounded-xl bg-secondary text-secondary-foreground active:scale-95"
         >
           <ChevronLeft className="w-5 h-5" />
         </button>
+        <ProductPhoto product={product} className="w-16 h-16 rounded-2xl flex-shrink-0" />
         <div>
           <h1 className="text-lg font-900 text-foreground">{product.name}</h1>
-          <p className="text-sm text-primary font-700">{formatPrice(product.price)}</p>
+          <p className="text-sm text-primary font-700">{formatMenuPrice(product.price)}</p>
         </div>
       </div>
 
       <div className="flex-1 overflow-y-auto px-4 pb-4 space-y-5">
+        {askPrice && (
+          <label className="block">
+            <span className="block font-900 text-foreground text-base mb-2">Precio de venta</span>
+            <input
+              type="number"
+              inputMode="numeric"
+              min={1}
+              value={typedPrice}
+              onChange={(e) => setTypedPrice(e.target.value)}
+              placeholder="Ej: 4000"
+              className="w-full rounded-xl border border-border bg-card px-3 py-3 text-lg font-800 focus:outline-none focus:ring-2 focus:ring-primary/30"
+            />
+          </label>
+        )}
+
         {/* Flavors */}
         {product.hasFlavors && (
           <div>
             <div className="flex items-center justify-between mb-2">
-              <h2 className="font-800 text-foreground text-sm">
+              <h2 className="font-900 text-foreground text-base">
                 Sabor{maxFlavors > 1 ? "es" : ""}
               </h2>
               <span className="text-xs text-muted-foreground bg-muted rounded-full px-2 py-0.5">
                 {selectedFlavors.length}/{maxFlavors}
               </span>
             </div>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
               {flavors.map((flavor) => {
                 const selected = selectedFlavors.includes(flavor.id);
                 return (
@@ -124,75 +151,99 @@ export function CustomizeModal({ product, onBack, onAddToCart }: CustomizeModalP
         )}
 
         {/* Extras */}
-        <div>
-          <h2 className="font-800 text-foreground text-sm mb-2">Extras (opcionales)</h2>
-          <div className="flex flex-col gap-2">
-            {extras.map((extra) => {
-              const selected = selectedExtras.includes(extra.id);
-              return (
-                <button
-                  key={extra.id}
-                  onClick={() => toggleExtra(extra.id)}
-                  className={`flex items-center justify-between rounded-xl px-3 py-2.5 border-2 transition-all duration-150 active:scale-95 ${
-                    selected ? "border-accent bg-accent/10" : "border-border bg-card"
-                  }`}
-                >
-                  <span className={`text-sm font-600 ${selected ? "text-foreground" : "text-foreground"}`}>
-                    {extra.name}
-                  </span>
-                  <span className={`text-xs font-700 rounded-lg px-2 py-0.5 ${selected ? "bg-accent text-accent-foreground" : "bg-muted text-muted-foreground"}`}>
-                    +{formatPrice(extra.price)}
-                  </span>
-                </button>
-              );
-            })}
+        {product.categoryId !== "bebidas" && (
+          <div>
+            <h2 className="font-900 text-foreground text-base mb-2">Extras (opcionales)</h2>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              {extras.map((extra) => {
+                const selected = selectedExtras.includes(extra.id);
+                return (
+                  <button
+                    key={extra.id}
+                    onClick={() => toggleExtra(extra.id)}
+                    aria-pressed={selected}
+                    className={`flex flex-col items-start rounded-xl px-3 py-2.5 border-2 text-left transition-colors active:scale-95 ${
+                      selected ? "border-primary bg-primary/10" : "border-border bg-card"
+                    }`}
+                  >
+                    <span className={`text-sm font-600 ${selected ? "text-foreground" : "text-foreground"}`}>
+                      {extra.name}
+                    </span>
+                    <span className="text-sm font-700 text-muted-foreground">
+                      +{formatPrice(extra.price)}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
-        </div>
+        )}
+
+        {/* Removed ingredients */}
+        {removable.length > 0 && (
+          <div>
+            <h2 className="font-900 text-foreground text-base mb-2">Quitar ingredientes</h2>
+            <div className="flex flex-wrap gap-2">
+              {removable.map((name) => {
+                const selected = removed.includes(name);
+                return (
+                  <button
+                    key={name}
+                    aria-pressed={selected}
+                    onClick={() => toggleRemoved(name)}
+                    className={`rounded-full px-3 py-2 text-sm font-700 border-2 transition-colors active:scale-95 ${
+                      selected
+                        ? "border-destructive bg-destructive/10 text-destructive"
+                        : "border-border bg-card text-foreground"
+                    }`}
+                  >
+                    Sin {name}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         {/* Notes */}
         <div>
-          <h2 className="font-800 text-foreground text-sm mb-2">Notas (opcional)</h2>
+          <h2 className="font-900 text-foreground text-base mb-2">Notas (opcional)</h2>
           <textarea
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
-            placeholder="Sin crema, extra salsa..."
+            placeholder="Ej: con poca salsa, bien frío..."
             className="w-full rounded-xl border border-border bg-card px-3 py-2 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-primary/30 placeholder:text-muted-foreground"
             rows={2}
           />
         </div>
       </div>
 
-      {/* Bottom CTA */}
-      <div className="px-4 pb-6 pt-2 border-t border-border bg-background">
-        {/* Quantity */}
-        <div className="flex items-center justify-between mb-3">
-          <span className="text-sm font-700 text-muted-foreground">Cantidad</span>
-          <div className="flex items-center gap-3">
-            <button
-              onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-              className="w-9 h-9 rounded-xl bg-secondary flex items-center justify-center active:scale-95"
-            >
-              <Minus className="w-4 h-4 text-secondary-foreground" />
-            </button>
-            <span className="text-xl font-800 w-6 text-center text-foreground">{quantity}</span>
-            <button
-              onClick={() => setQuantity((q) => q + 1)}
-              className="w-9 h-9 rounded-xl bg-secondary flex items-center justify-center active:scale-95"
-            >
-              <Plus className="w-4 h-4 text-secondary-foreground" />
-            </button>
-          </div>
+      {/* Quantity and add button */}
+      <div className="px-4 py-3 border-t border-border bg-card flex items-center gap-3">
+        <div className="flex items-center gap-1">
+          <button
+            onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+            aria-label="Quitar uno"
+            className="w-11 h-11 rounded-xl bg-secondary flex items-center justify-center active:scale-95"
+          >
+            <Minus className="w-5 h-5 text-secondary-foreground" />
+          </button>
+          <span aria-label="Cantidad" className="text-xl font-900 w-9 text-center text-foreground">{quantity}</span>
+          <button
+            onClick={() => setQuantity((q) => q + 1)}
+            aria-label="Agregar uno"
+            className="w-11 h-11 rounded-xl bg-secondary flex items-center justify-center active:scale-95"
+          >
+            <Plus className="w-5 h-5 text-secondary-foreground" />
+          </button>
         </div>
-
         <button
           onClick={handleAdd}
-          className="w-full rounded-2xl py-4 flex items-center justify-between px-5 bg-gradient-hero text-primary-foreground font-800 text-base active:scale-95 transition-transform shadow-fab"
+          disabled={basePrice <= 0}
+          className="flex-1 rounded-xl px-4 py-2.5 min-h-14 flex flex-wrap items-center justify-center gap-x-3 bg-primary text-primary-foreground font-800 text-base leading-tight active:scale-95 transition-transform disabled:opacity-60 disabled:cursor-not-allowed"
         >
-          <span className="flex items-center gap-2">
-            <ShoppingCart className="w-5 h-5" />
-            Agregar al pedido
-          </span>
-          <span>{formatPrice(totalPrice)}</span>
+          <span>Agregar al pedido</span>
+          <span className="font-900">{formatPrice(totalPrice)}</span>
         </button>
       </div>
     </div>

@@ -14,7 +14,8 @@ export function CartFab({ onOpen }: CartFabProps) {
   return (
     <button
       onClick={onOpen}
-      className="fixed bottom-20 right-4 z-30 flex items-center gap-3 rounded-2xl bg-gradient-hero text-primary-foreground px-4 py-3 shadow-fab active:scale-95 transition-transform animate-slide-up"
+      aria-label={`Ver pedido, ${cartCount} productos`}
+      className="lg:hidden fixed bottom-20 md:bottom-6 right-4 z-30 flex items-center gap-3 rounded-2xl bg-primary text-primary-foreground px-4 py-3 shadow-fab active:scale-95 transition-transform animate-slide-up"
     >
       <div className="relative">
         <ShoppingCart className="w-5 h-5" />
@@ -37,9 +38,9 @@ export function CartDrawer({ open, onClose, onOrderPlaced }: CartDrawerProps) {
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col justify-end">
+    <div className="lg:hidden fixed inset-0 z-50 flex flex-col justify-end">
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative bg-background rounded-t-3xl max-h-[92vh] flex flex-col animate-slide-up">
+      <div className="relative w-full max-w-2xl mx-auto bg-background rounded-t-3xl max-h-[92vh] flex flex-col animate-slide-up">
         {/* Handle */}
         <div className="flex justify-center pt-3 pb-1">
           <div className="w-10 h-1 rounded-full bg-border" />

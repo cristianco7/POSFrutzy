@@ -24,10 +24,21 @@ export interface Product {
   id: string;
   categoryId: string;
   name: string;
+  /** 0 means no fixed price: it is asked when selling. */
   price: number;
   hasFlavors?: boolean;
   maxFlavors?: number;
+  /** What the customer can ask to leave out. */
+  ingredients?: string[];
   available?: boolean;
+}
+
+/** A product or extra changed in Admin. It overrides the built-in menu. */
+export interface CatalogRow {
+  kind: "product" | "extra";
+  id: string;
+  data: Product | Extra;
+  deleted: boolean;
 }
 
 export interface CartItemCustomization {
