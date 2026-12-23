@@ -17,7 +17,7 @@
 - **⚡ Sincronización en Tiempo Real:** Desarrollado con Supabase. Los pedidos tomados por los meseros aparecen instantáneamente en la pantalla de la Cocina sin necesidad de recargar.
 - **📍 Gestión de Ubicaciones:** Toma de pedidos para espacios específicos: "Mesa 1-8", "Barra 1-4" o "Para Llevar".
 - **🍦 Control Dinámico de Sabores:** ¿Se acabó el helado de Vainilla? Deshabilita el sabor con un clic desde el panel de administrador y bloqueará su venta en todos los dispositivos al instante.
-- **👨‍🍳 Vista Dedicada de Cocina (Kitchen Display System):** Pantalla enfocada exclusivamente a los despachadores para ver, preparar y marcar pedidos como completados.
+- **👨‍🍳 Vista Dedicada de Cocina (Kitchen Display System):** Pantalla enfocada exclusivamente a los despachadores para ver, preparar y marcar pedidos como completados. Disponible a pantalla completa en `/cocina`, con fotos, tiempo de espera por colores y aviso sonoro de pedidos nuevos.
 - **📊 Estadísticas Inteligentes:** El sistema analiza todos los pedidos que se archivan diariamente y calcula un Top 5 histórico de los productos y **sabores de helado** más elegidos por los clientes.
 - **💵 Cierre de Caja Diario:** Simplifica la administración separando las ventas activas y archivándolas por turnos/días con un solo botón.
 
@@ -80,6 +80,18 @@ create table orders (
   archived_date timestamptz
 );
 
+-- Cambios al menú hechos desde Admin (precios, productos y extras)
+create table catalog (
+  kind text not null check (kind in ('product', 'extra')),
+  id text not null,
+  data jsonb not null,
+  deleted boolean not null default false,
+  primary key (kind, id)
+);
+alter table catalog enable row level security;
+-- Los permisos de lectura y edición se crean en supabase/admin-login.sql
+alter publication supabase_realtime add table catalog;
+
 -- Tabla para la gestión de disponibilidad de sabores
 create table flavors (
     id text primary key,
@@ -98,7 +110,13 @@ insert into flavors (id, name, color, available) values
 ```
 </details>
 
-### 6. Ejecutar en modo desarrollo
+### 6. Crear el usuario administrador
+1. En Supabase, abre **Authentication → Users → Add user** y crea el usuario con correo y contraseña.
+2. En `supabase/admin-login.sql`, cambia `TU_CORREO` por ese correo y ejecuta el archivo en el *SQL Editor*.
+
+Solo las cuentas de la tabla `admins` pueden cambiar productos, extras y precios.
+
+### 7. Ejecutar en modo desarrollo
 ```bash
 npm run dev
 ```

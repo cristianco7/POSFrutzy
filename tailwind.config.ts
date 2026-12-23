@@ -61,6 +61,10 @@ export default {
           DEFAULT: "hsl(var(--warning))",
           foreground: "hsl(var(--warning-foreground))",
         },
+        nav: {
+          DEFAULT: "hsl(var(--nav))",
+          foreground: "hsl(var(--nav-foreground))",
+        },
         kitchen: {
           DEFAULT: "hsl(var(--kitchen))",
           foreground: "hsl(var(--kitchen-foreground))",
@@ -80,16 +84,12 @@ export default {
         lg: "var(--radius)",
         md: "calc(var(--radius) - 4px)",
         sm: "calc(var(--radius) - 8px)",
-        "2xl": "1.25rem",
-        "3xl": "1.5rem",
+        "2xl": "1rem",
+        "3xl": "1rem",
       },
       boxShadow: {
         card: "var(--shadow-card)",
         fab: "var(--shadow-fab)",
-      },
-      backgroundImage: {
-        "gradient-hero": "var(--gradient-hero)",
-        "gradient-accent": "var(--gradient-accent)",
       },
       keyframes: {
         "accordion-down": {

@@ -2,6 +2,23 @@ import { usePOS } from "@/context/POSContext";
 import { formatPrice } from "@/data/products";
 import { TrendingUp, ShoppingBag, CheckCircle2, Clock } from "lucide-react";
 
+interface StatCardProps {
+  icon: React.ElementType;
+  label: string;
+  value: string;
+}
+
+function StatCard({ icon: Icon, label, value }: StatCardProps) {
+  return (
+    <div className="bg-card rounded-2xl border border-border p-4 shadow-card">
+      <p className="text-sm text-muted-foreground font-700 flex items-center gap-1.5">
+        <Icon className="w-4 h-4 flex-shrink-0" /> {label}
+      </p>
+      <p className="text-2xl font-900 text-foreground mt-1">{value}</p>
+    </div>
+  );
+}
+
 export function DailySummary() {
   const { orders, categories, products } = usePOS();
 
@@ -41,18 +58,6 @@ export function DailySummary() {
   });
   const catBreakdown = Object.values(catSales).sort((a, b) => b.revenue - a.revenue);
 
-  const StatCard = ({ icon: Icon, label, value, color }: { icon: React.ElementType; label: string; value: string; color: string }) => (
-    <div className="bg-card rounded-2xl border border-border p-4 shadow-card flex items-center gap-3">
-      <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ background: color + "22" }}>
-        <Icon className="w-5 h-5" style={{ color }} />
-      </div>
-      <div>
-        <p className="text-xs text-muted-foreground font-600">{label}</p>
-        <p className="text-lg font-900 text-foreground">{value}</p>
-      </div>
-    </div>
-  );
-
   return (
     <div className="flex flex-col h-full">
       <div className="px-4 pt-4 pb-2">
@@ -64,37 +69,34 @@ export function DailySummary() {
 
       <div className="flex-1 overflow-y-auto px-4 pb-4 space-y-4">
         {/* KPI Grid */}
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           <StatCard
             icon={TrendingUp}
-            label="Ventas confirmadas"
+            label="Vendido"
             value={formatPrice(dailyRevenue)}
-            color="hsl(145 60% 45%)"
           />
           <StatCard
             icon={Clock}
             label="En proceso"
             value={formatPrice(pendingRevenue)}
-            color="hsl(38 95% 55%)"
           />
           <StatCard
             icon={ShoppingBag}
-            label="Pedidos totales"
+            label="Pedidos"
             value={String(todayOrders.length)}
-            color="hsl(350 72% 56%)"
           />
           <StatCard
             icon={CheckCircle2}
-            label="Completados"
+            label="Listos"
             value={String(completedToday.length)}
-            color="hsl(220 60% 55%)"
           />
         </div>
 
+        <div className="grid lg:grid-cols-2 gap-4 items-start">
         {/* Top Products */}
         {topProducts.length > 0 && (
           <div className="bg-card rounded-2xl border border-border p-4 shadow-card">
-            <h2 className="font-800 text-foreground text-sm mb-3">🏆 Productos más vendidos</h2>
+            <h2 className="font-900 text-foreground text-base mb-3">Productos más vendidos</h2>
             <div className="space-y-2">
               {topProducts.map((p, idx) => (
                 <div key={idx} className="flex items-center justify-between gap-2">
@@ -103,7 +105,7 @@ export function DailySummary() {
                     <span className="text-sm font-600 text-foreground">{p.name}</span>
                   </div>
                   <div className="text-right flex-shrink-0">
-                    <p className="text-xs font-800 text-primary">{formatPrice(p.revenue)}</p>
+                    <p className="text-sm font-800 text-foreground">{formatPrice(p.revenue)}</p>
                     <p className="text-xs text-muted-foreground">{p.qty} uds</p>
                   </div>
                 </div>
@@ -115,19 +117,19 @@ export function DailySummary() {
         {/* Category breakdown */}
         {catBreakdown.length > 0 && (
           <div className="bg-card rounded-2xl border border-border p-4 shadow-card">
-            <h2 className="font-800 text-foreground text-sm mb-3">📊 Por categoría</h2>
+            <h2 className="font-900 text-foreground text-base mb-3">Por categoría</h2>
             <div className="space-y-2">
               {catBreakdown.map((c, idx) => {
-                const pct = dailyRevenue > 0 ? (c.revenue / (dailyRevenue + pendingRevenue)) * 100 : 0;
+                const pct = (c.revenue / (dailyRevenue + pendingRevenue || 1)) * 100;
                 return (
                   <div key={idx}>
                     <div className="flex items-center justify-between text-sm mb-1">
                       <span className="font-600 text-foreground">{c.emoji} {c.name}</span>
-                      <span className="font-800 text-primary">{formatPrice(c.revenue)}</span>
+                      <span className="font-800 text-foreground">{formatPrice(c.revenue)}</span>
                     </div>
-                    <div className="h-1.5 bg-muted rounded-full overflow-hidden">
+                    <div className="h-2 bg-muted rounded-full overflow-hidden">
                       <div
-                        className="h-full bg-gradient-hero rounded-full transition-all duration-500"
+                        className="h-full bg-primary rounded-full transition-all duration-500"
                         style={{ width: `${pct}%` }}
                       />
                     </div>
@@ -137,6 +139,8 @@ export function DailySummary() {
             </div>
           </div>
         )}
+
+        </div>
 
         {todayOrders.length === 0 && (
           <div className="flex flex-col items-center justify-center h-40 gap-2">
