@@ -13,11 +13,12 @@
 
 ## ✨ Características Principales
 
+- **🙋 Una pantalla para cada persona:** Al abrir la app por primera vez se elige *Cocina*, *Mesero* o *Administración*, y el equipo lo recuerda. Cocina solo ve los pedidos por hacer; Mesero solo ve el menú y los pedidos. El botón *Cambiar* vuelve a la elección. Esto simplifica la pantalla, no reemplaza el login de Admin.
 - **📱 Diseño Mobile-First & PWA:** Totalmente responsivo, instalable en dispositivos móviles iOS y Android sin pasar por App Stores.
 - **⚡ Sincronización en Tiempo Real:** Desarrollado con Supabase. Los pedidos tomados por los meseros aparecen instantáneamente en la pantalla de la Cocina sin necesidad de recargar.
 - **📍 Gestión de Ubicaciones:** Toma de pedidos para espacios específicos: "Mesa 1-8", "Barra 1-4" o "Para Llevar".
 - **🍦 Control Dinámico de Sabores:** ¿Se acabó el helado de Vainilla? Deshabilita el sabor con un clic desde el panel de administrador y bloqueará su venta en todos los dispositivos al instante.
-- **👨‍🍳 Vista Dedicada de Cocina (Kitchen Display System):** Pantalla enfocada exclusivamente a los despachadores para ver, preparar y marcar pedidos como completados. Disponible a pantalla completa en `/cocina`, con fotos, tiempo de espera por colores y aviso sonoro de pedidos nuevos.
+- **👨‍🍳 Vista Dedicada de Cocina (Kitchen Display System):** Pantalla enfocada exclusivamente a los despachadores para ver los pedidos en orden de llegada y terminarlos con un solo botón. Disponible a pantalla completa en `/cocina`, con fotos, tiempo de espera por colores y aviso sonoro de pedidos nuevos.
 - **📊 Estadísticas Inteligentes:** El sistema analiza todos los pedidos que se archivan diariamente y calcula un Top 5 histórico de los productos y **sabores de helado** más elegidos por los clientes.
 - **💵 Cierre de Caja Diario:** Simplifica la administración separando las ventas activas y archivándolas por turnos/días con un solo botón.
 

@@ -6,10 +6,12 @@ import { ChefHat, CheckCircle2, Circle } from "lucide-react";
 import { ItemDetails } from "./ItemDetails";
 
 const STATUS_CONFIG: Record<OrderStatus, { label: string; icon: React.ElementType; badgeClass: string }> = {
-  pending: { label: "Pendiente", icon: Circle, badgeClass: "order-badge-pending" },
-  preparing: { label: "Preparando", icon: ChefHat, badgeClass: "order-badge-preparing" },
+  pending: { label: "En cocina", icon: Circle, badgeClass: "order-badge-pending" },
+  preparing: { label: "En cocina", icon: ChefHat, badgeClass: "order-badge-preparing" },
   completed: { label: "Listo", icon: CheckCircle2, badgeClass: "order-badge-completed" },
 };
+
+type Filter = "kitchen" | "done" | "all";
 
 function OrderCard({ order }: { order: Order }) {
   const { updateOrderStatus } = usePOS();
@@ -51,14 +53,6 @@ function OrderCard({ order }: { order: Order }) {
         </p>
         {order.status !== "completed" && (
           <div className="flex gap-2">
-            {order.status === "pending" && (
-              <button
-                onClick={() => updateOrderStatus(order.id, "preparing")}
-                className="flex-1 rounded-xl bg-secondary text-secondary-foreground py-3 text-sm font-800 active:scale-95 transition-transform"
-              >
-                Preparar
-              </button>
-            )}
             <button
               onClick={() => updateOrderStatus(order.id, "completed")}
               className="flex-1 rounded-xl bg-success text-success-foreground py-3 text-sm font-800 active:scale-95 transition-transform"
@@ -76,15 +70,16 @@ export function ActiveOrders() {
   const { orders: allOrders } = usePOS();
   // Orders from closed registers stay in Admin; here they would bury today's orders
   const orders = allOrders.filter((o) => !o.archived_date);
-  const [filter, setFilter] = useState<OrderStatus | "all">("all");
+  const [filter, setFilter] = useState<Filter>("all");
 
-  const filtered = filter === "all" ? orders : orders.filter((o) => o.status === filter);
-
-  const counts = {
-    pending: orders.filter((o) => o.status === "pending").length,
-    preparing: orders.filter((o) => o.status === "preparing").length,
-    completed: orders.filter((o) => o.status === "completed").length,
-  };
+  const inKitchen = orders.filter((o) => o.status !== "completed");
+  const done = orders.filter((o) => o.status === "completed");
+  const filters: { id: Filter; label: string; orders: Order[] }[] = [
+    { id: "kitchen", label: "En cocina", orders: inKitchen },
+    { id: "done", label: "Listos", orders: done },
+    { id: "all", label: "Todos", orders },
+  ];
+  const filtered = filters.find((f) => f.id === filter)!.orders;
 
   return (
     <div className="flex flex-col h-full">
@@ -94,19 +89,18 @@ export function ActiveOrders() {
 
       {/* Filter chips */}
       <div className="flex gap-2 px-4 pb-3 overflow-x-auto no-scrollbar">
-        {(["all", "pending", "preparing", "completed"] as const).map((f) => {
-          const isActive = filter === f;
-          const label = f === "all" ? `Todos (${orders.length})` : f === "pending" ? `Pendientes (${counts.pending})` : f === "preparing" ? `Preparando (${counts.preparing})` : `Listos (${counts.completed})`;
+        {filters.map(({ id, label, orders: matching }) => {
+          const isActive = filter === id;
           return (
             <button
-              key={f}
-              onClick={() => setFilter(f)}
+              key={id}
+              onClick={() => setFilter(id)}
               className={`flex-shrink-0 rounded-full px-4 py-2 text-sm font-800 transition-colors active:scale-95 ${isActive
                   ? "bg-primary text-primary-foreground shadow-sm"
                   : "bg-muted text-muted-foreground"
                 }`}
             >
-              {label}
+              {label} ({matching.length})
             </button>
           );
         })}

@@ -15,10 +15,10 @@ export function getUrgency(minutes: number): Urgency {
   return "ok";
 }
 
-/** Orders in one kitchen stage, oldest first, so nobody is skipped. */
-export function kitchenQueue(orders: Order[], status: OrderStatus): Order[] {
+/** Orders in the given stages, oldest first, so nobody is skipped. */
+export function kitchenQueue(orders: Order[], ...statuses: OrderStatus[]): Order[] {
   return orders
-    .filter((o) => o.status === status)
+    .filter((o) => statuses.includes(o.status))
     .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
 }
 

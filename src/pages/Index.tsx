@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { POSProvider } from "@/context/POSContext";
 import { MenuScreen } from "@/components/pos/MenuScreen";
 import { OrderSummary } from "@/components/pos/OrderSummary";
@@ -7,10 +7,12 @@ import { ActiveOrders } from "@/components/pos/ActiveOrders";
 import { KitchenView } from "@/components/pos/KitchenView";
 import { DailySummary } from "@/components/pos/DailySummary";
 import { AdminGate } from "@/components/pos/AdminGate";
+import { RolePicker } from "@/components/pos/RolePicker";
 import { CartFab, CartDrawer } from "@/components/pos/CartDrawer";
 import type { Product, CartItem } from "@/types/pos";
 import { usePOS } from "@/context/POSContext";
-import { IceCream2, ShoppingBag, ChefHat, BarChart3, Settings } from "lucide-react";
+import { useDeviceRole, type DeviceRole } from "@/hooks/use-device-role";
+import { IceCream2, ShoppingBag, ChefHat, BarChart3, CheckCircle2, Settings, Users } from "lucide-react";
 
 type Tab = "pos" | "orders" | "kitchen" | "summary" | "admin";
 
@@ -22,10 +24,26 @@ const NAV_TABS: { id: Tab; label: string; icon: React.ElementType }[] = [
   { id: "admin", label: "Admin", icon: Settings },
 ];
 
+const WAITER_TABS: Tab[] = ["pos", "orders"];
+
 function POSTab() {
   const { addToCart } = usePOS();
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [cartOpen, setCartOpen] = useState(false);
+
+  const [sent, setSent] = useState(false);
+
+  useEffect(() => {
+    if (!sent) return;
+    const timer = setTimeout(() => setSent(false), 4000);
+    return () => clearTimeout(timer);
+  }, [sent]);
+
+  const handleOrderPlaced = () => {
+    setSelectedProduct(null);
+    setCartOpen(false);
+    setSent(true);
+  };
 
   const handleAddToCart = (item: CartItem) => {
     addToCart(item);
@@ -52,19 +70,42 @@ function POSTab() {
       </div>
 
       <aside aria-label="Pedido actual" className="hidden lg:block w-[360px] flex-shrink-0 border-l border-border bg-background">
-        <OrderSummary onOrderPlaced={() => setSelectedProduct(null)} />
+        <OrderSummary onOrderPlaced={handleOrderPlaced} />
       </aside>
 
       {!selectedProduct && <CartFab onOpen={() => setCartOpen(true)} />}
-      <CartDrawer open={cartOpen} onClose={() => setCartOpen(false)} onOrderPlaced={() => setCartOpen(false)} />
+      <CartDrawer open={cartOpen} onClose={() => setCartOpen(false)} onOrderPlaced={handleOrderPlaced} />
+
+      {sent && (
+        <p
+          role="status"
+          className="absolute top-4 inset-x-4 mx-auto max-w-md z-50 rounded-2xl bg-success text-success-foreground px-5 py-4 text-xl font-900 flex items-center justify-center gap-3 shadow-fab"
+        >
+          <CheckCircle2 className="w-7 h-7 flex-shrink-0" /> Pedido enviado a cocina
+        </p>
+      )}
     </div>
   );
 }
 
-function AppShell() {
+interface AppShellProps {
+  role: DeviceRole;
+  onChangeRole: () => void;
+}
+
+function AppShell({ role, onChangeRole }: AppShellProps) {
   const [tab, setTab] = useState<Tab>("pos");
   const { cartCount, orders } = usePOS();
   const pendingCount = orders.filter((o) => o.status === "pending" || o.status === "preparing").length;
+  const tabs = role === "waiter" ? NAV_TABS.filter((t) => WAITER_TABS.includes(t.id)) : NAV_TABS;
+
+  if (role === "kitchen") {
+    return (
+      <main className="h-[100dvh] bg-background">
+        <KitchenView onExit={onChangeRole} />
+      </main>
+    );
+  }
 
   return (
     <div className="flex flex-col md:flex-row-reverse h-[100dvh] bg-background overflow-hidden">
@@ -82,7 +123,7 @@ function AppShell() {
       <nav className="flex-shrink-0 bg-nav px-2 py-1.5 md:py-4 pb-safe md:w-28">
         <img src="/logo.webp" alt="Frutzy Heladería" className="hidden md:block w-20 h-20 mx-auto mb-4" />
         <div className="flex md:flex-col gap-1">
-          {NAV_TABS.map(({ id, label, icon: Icon }) => {
+          {tabs.map(({ id, label, icon: Icon }) => {
             const isActive = tab === id;
             const badge = id === "orders" || id === "kitchen" ? pendingCount : 0;
             return (
@@ -106,6 +147,13 @@ function AppShell() {
               </button>
             );
           })}
+          <button
+            onClick={onChangeRole}
+            className="flex-1 md:flex-none flex flex-col items-center gap-1 rounded-xl py-2 md:py-3 tab-inactive"
+          >
+            <Users className="w-6 h-6" />
+            <span className="text-xs font-800">Cambiar</span>
+          </button>
         </div>
       </nav>
     </div>
@@ -113,9 +161,12 @@ function AppShell() {
 }
 
 export default function Index() {
+  const { role, choose, clear } = useDeviceRole();
+  if (!role) return <RolePicker onChoose={choose} />;
+
   return (
     <POSProvider>
-      <AppShell />
+      <AppShell role={role} onChangeRole={clear} />
     </POSProvider>
   );
 }

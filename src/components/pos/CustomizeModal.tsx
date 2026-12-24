@@ -45,6 +45,8 @@ export function CustomizeModal({ product, onBack, onAddToCart }: CustomizeModalP
     .filter((e) => selectedExtras.includes(e.id))
     .reduce((sum, e) => sum + e.price, 0);
 
+  // Without a flavor the kitchen would have to come back and ask
+  const missingFlavor = Boolean(product.hasFlavors) && selectedFlavors.length === 0 && flavors.some((f) => f.available);
   const askPrice = product.price <= 0;
   const basePrice = askPrice ? Math.max(0, parseInt(typedPrice) || 0) : product.price;
   const unitPrice = basePrice + extrasTotal;
@@ -239,10 +241,10 @@ export function CustomizeModal({ product, onBack, onAddToCart }: CustomizeModalP
         </div>
         <button
           onClick={handleAdd}
-          disabled={basePrice <= 0}
+          disabled={basePrice <= 0 || missingFlavor}
           className="flex-1 rounded-xl px-4 py-2.5 min-h-14 flex flex-wrap items-center justify-center gap-x-3 bg-primary text-primary-foreground font-800 text-base leading-tight active:scale-95 transition-transform disabled:opacity-60 disabled:cursor-not-allowed"
         >
-          <span>Agregar al pedido</span>
+          <span>{missingFlavor ? "Elige el sabor" : "Agregar al pedido"}</span>
           <span className="font-900">{formatPrice(totalPrice)}</span>
         </button>
       </div>

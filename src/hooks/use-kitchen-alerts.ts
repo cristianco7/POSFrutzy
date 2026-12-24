@@ -25,35 +25,43 @@ function playChime(ctx: AudioContext) {
 }
 
 /**
- * Plays a chime when an unseen pending order arrives. Browsers block audio
- * until the user taps the page, so sound starts off and is enabled by a button.
+ * Plays a chime when an unseen order arrives. Browsers block audio until the
+ * user taps the page, so the first tap anywhere turns the sound on.
  */
-export function useNewOrderChime(pendingIds: string[], loading: boolean) {
+export function useNewOrderChime(orderIds: string[], loading: boolean) {
   const [enabled, setEnabled] = useState(false);
   const context = useRef<AudioContext | null>(null);
   const seen = useRef<Set<string> | null>(null);
 
   useEffect(() => {
     if (loading) return;
-    const hasNew = seen.current !== null && pendingIds.some((id) => !seen.current!.has(id));
-    seen.current = new Set([...(seen.current ?? []), ...pendingIds]);
-    if (hasNew && enabled && context.current) playChime(context.current);
-  }, [pendingIds, loading, enabled]);
-
-  useEffect(() => () => void context.current?.close(), []);
-
-  const toggle = useCallback(() => {
-    if (enabled) {
-      setEnabled(false);
-      return;
+    const hasNew = seen.current !== null && orderIds.some((id) => !seen.current!.has(id));
+    seen.current = new Set([...(seen.current ?? []), ...orderIds]);
+    if (hasNew && context.current) {
+      // Tablets may suspend audio while the screen is off
+      void context.current.resume();
+      playChime(context.current);
     }
-    context.current ??= new AudioContext();
+  }, [orderIds, loading]);
+
+  const enable = useCallback(() => {
+    if (context.current || !("AudioContext" in window)) return;
+    context.current = new AudioContext();
     void context.current.resume();
     playChime(context.current);
     setEnabled(true);
-  }, [enabled]);
+  }, []);
 
-  return { enabled, toggle };
+  useEffect(() => {
+    window.addEventListener("click", enable);
+    return () => {
+      window.removeEventListener("click", enable);
+      void context.current?.close();
+      context.current = null;
+    };
+  }, [enable]);
+
+  return { enabled, enable };
 }
 
 /** Keeps the kitchen tablet from going to sleep, where the browser allows it. */

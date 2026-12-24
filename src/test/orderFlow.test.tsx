@@ -112,6 +112,7 @@ const addBrownieForTable3 = () => {
 };
 
 beforeEach(() => {
+  localStorage.setItem("frutzy-role", "admin");
   db.orders = [];
   db.inserted = [];
   db.catalog = [];
@@ -126,17 +127,27 @@ describe("taking an order", () => {
   it("requires a table, then sends flavors and removed ingredients to the kitchen", async () => {
     await renderAt(<Index />);
     const panel = addBrownieForTable3();
-    expect(panel.getByRole("button", { name: "Elige una ubicación" })).toBeDisabled();
+    expect(panel.getByRole("button", { name: "Elige la mesa" })).toBeDisabled();
 
     fireEvent.click(panel.getByRole("button", { name: "Mesa 3" }));
     await act(async () => {
       fireEvent.click(panel.getByRole("button", { name: "Enviar a cocina" }));
     });
 
+    expect(screen.getByRole("status")).toHaveTextContent("Pedido enviado a cocina");
     expect(db.inserted).toHaveLength(1);
     expect(db.inserted[0]).toMatchObject({ location: "Mesa 3", status: "pending", total: 8000 });
     const [item] = JSON.parse(db.inserted[0].items as string);
     expect(item.customization).toMatchObject({ flavors: ["vanilla"], removedIngredients: ["Chantilly"] });
+  });
+
+  it("asks for the flavor before adding the product", async () => {
+    await renderAt(<Index />);
+    fireEvent.change(screen.getByLabelText("Buscar producto"), { target: { value: "brownie con" } });
+    fireEvent.click(screen.getByRole("button", { name: /Brownie con helado/ }));
+    expect(screen.getByRole("button", { name: /Elige el sabor/ })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Vainilla" }));
+    expect(screen.getByRole("button", { name: /Agregar al pedido/ })).toBeEnabled();
   });
 
   it("offers only the ingredients the product really has", async () => {
@@ -162,6 +173,31 @@ describe("taking an order", () => {
   });
 });
 
+describe("who uses this device", () => {
+  it("asks once, then opens only the kitchen for the cooks", async () => {
+    localStorage.clear();
+    db.orders = [row("a", 1, 1)];
+    await renderAt(<Index />);
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: /Cocina/ })); });
+    expect(screen.getByRole("article")).toHaveTextContent("Mesa 1");
+    expect(screen.queryByRole("navigation")).toBeNull();
+    cleanup();
+
+    await renderAt(<Index />);
+    expect(screen.getByRole("article")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Cambiar" }));
+    expect(screen.getByRole("button", { name: /Mesero/ })).toBeInTheDocument();
+  });
+
+  it("shows waiters only what they need", async () => {
+    localStorage.clear();
+    await renderAt(<Index />);
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: /Mesero/ })); });
+    const nav = within(screen.getByRole("navigation"));
+    expect(nav.getAllByRole("button").map((b) => b.textContent)).toEqual(["Tomar", "Pedidos", "Cambiar"]);
+  });
+});
+
 describe("kitchen screen", () => {
   it("shows the oldest order first with everything the cook needs", async () => {
     db.orders = [row("b", 2, 1), row("a", 1, 12)];
@@ -175,25 +211,55 @@ describe("kitchen screen", () => {
     expect(cards[0]).toHaveTextContent("bien frío");
   });
 
-  it("moves an order from pending to preparing to done, and can undo", async () => {
+  it("finishes an order with a single tap, and can undo", async () => {
     db.orders = [row("a", 1, 1)];
     await renderAt(<Kitchen />);
-    await act(async () => { fireEvent.click(screen.getByRole("button", { name: /Iniciar preparación/ })); });
-    await act(async () => { fireEvent.click(screen.getByRole("button", { name: /Marcar como listo/ })); });
-    expect(db.updates.map((u) => u.status)).toEqual(["preparing", "completed"]);
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: /Listo/ })); });
+    expect(db.updates.map((u) => u.status)).toEqual(["completed"]);
     expect(screen.queryByRole("article")).toBeNull();
 
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: /Deshacer/ })); });
-    expect(db.updates.at(-1)?.status).toBe("preparing");
+    expect(db.updates.at(-1)?.status).toBe("pending");
     expect(screen.getByRole("article")).toBeInTheDocument();
+  });
+
+  it("does not finish the next order on an accidental double tap", async () => {
+    db.orders = [row("a", 1, 9), row("b", 2, 1)];
+    await renderAt(<Kitchen />);
+    const tap = () => act(async () => { fireEvent.click(screen.getAllByRole("button", { name: /Listo/ })[0]); });
+    await tap();
+    await tap();
+    expect(db.updates).toHaveLength(1);
+    expect(screen.getByRole("article")).toHaveTextContent("Mesa 2");
+  });
+
+  it("still shows orders that were already being prepared, in order of arrival", async () => {
+    db.orders = [row("b", 2, 1), row("a", 1, 12, "preparing")];
+    await renderAt(<Kitchen />);
+    expect(screen.getAllByRole("article").map((c) => within(c).getByRole("heading").textContent)).toEqual(["Mesa 1", "Mesa 2"]);
+  });
+
+  it("turns the sound on with the first tap anywhere", async () => {
+    const node = { connect: () => node, frequency: {}, gain: { setValueAtTime() {}, exponentialRampToValueAtTime() {} }, start() {}, stop() {} };
+    const resume = vi.fn(async () => {});
+    vi.stubGlobal("AudioContext", class {
+      currentTime = 0; destination = {}; resume = resume; close = async () => {};
+      createOscillator = () => node; createGain = () => node;
+    });
+    await renderAt(<Kitchen />);
+    expect(screen.getByRole("button", { name: /activar el sonido/ })).toBeInTheDocument();
+    fireEvent.click(document.body);
+    expect(resume).toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: /activar el sonido/ })).toBeNull();
+    vi.unstubAllGlobals();
   });
 
   it("puts the order back when the status change is not saved", async () => {
     db.orders = [row("a", 1, 1)];
     await renderAt(<Kitchen />);
     db.failWrites = true;
-    await act(async () => { fireEvent.click(screen.getByRole("button", { name: /Iniciar preparación/ })); });
-    await waitFor(() => expect(screen.getByRole("button", { name: /Iniciar preparación/ })).toBeInTheDocument());
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: /Listo/ })); });
+    await waitFor(() => expect(screen.getByRole("button", { name: /Listo/ })).toBeInTheDocument());
     expect(screen.getByRole("alert")).toHaveTextContent("No se pudo guardar");
   });
 });

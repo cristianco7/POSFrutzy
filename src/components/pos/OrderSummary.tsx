@@ -79,8 +79,8 @@ export function OrderSummary({ onClose, onOrderPlaced }: OrderSummaryProps) {
 
       <div className="flex-1 overflow-y-auto px-4 pb-2 space-y-3">
         <div>
-          <p className="text-xs font-900 text-muted-foreground uppercase mb-2 ml-1">¿Para dónde es?</p>
-          <div className="grid grid-cols-4 gap-1.5">
+          <p className="text-base font-900 text-foreground mb-2">¿Para dónde es?</p>
+          <div className="grid grid-cols-3 gap-2">
             {locations.map((loc) => {
               const selected = selectedLocation === loc.label;
               return (
@@ -88,8 +88,8 @@ export function OrderSummary({ onClose, onOrderPlaced }: OrderSummaryProps) {
                   key={loc.id}
                   aria-pressed={selected}
                   onClick={() => setSelectedLocation(loc.label)}
-                  className={`rounded-xl border-2 px-1 py-2 text-xs font-800 transition-colors active:scale-95 ${
-                    loc.id === "takeaway" ? "col-span-4" : ""
+                  className={`rounded-xl border-2 px-1 py-3 text-base font-800 transition-colors active:scale-95 ${
+                    loc.id === "takeaway" ? "col-span-3" : ""
                   } ${selected ? "bg-primary text-primary-foreground border-primary" : "bg-card text-foreground border-border"}`}
                 >
                   {loc.label}
@@ -176,7 +176,7 @@ export function OrderSummary({ onClose, onOrderPlaced }: OrderSummaryProps) {
           className={`w-full rounded-2xl py-4 flex items-center justify-center gap-3 bg-primary text-primary-foreground font-800 text-base active:scale-95 transition-transform shadow-fab disabled:opacity-60 disabled:cursor-not-allowed`}
         >
           <Send className="w-5 h-5" />
-          {isPlacing ? "Enviando..." : selectedLocation ? "Enviar a cocina" : "Elige una ubicación"}
+          {isPlacing ? "Enviando..." : selectedLocation ? "Enviar a cocina" : "Elige la mesa"}
         </button>
 
       </div>
